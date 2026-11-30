@@ -674,8 +674,8 @@
         <div class="card ok">
           <h3><span class="tag tag-measured">Measured Today</span> Automated &amp; Headless Checks</h3>
           <ul>
-            <li><strong>24 / 24 unit &amp; state-machine tests passed:</strong> deterministic text parsing (12 code-mixed sentences), corrections, confirmation guards, <code>requestId</code> dedupe. <em>Does not prove live microphone accuracy.</em></li>
-            <li><strong>Headless Chromium (<code>390×844</code>) verified:</strong> text-fallback split, amount &amp; customer correction, tap-to-edit fit, Confirm, reload persistence, query, Cancel, <code>/api/health</code>.</li>
+            <li><strong>29 / 29 automated unit &amp; state-machine tests passed:</strong> deterministic text parsing (12+ code-mixed sentences), corrections, confirmation guards, <code>requestId</code> dedupe, reset persistence. <em>Does not prove live microphone accuracy.</em></li>
+            <li><strong>Headless Chromium (<code>360×800</code>–<code>1920×1080</code>) verified:</strong> text-fallback split, corrections, Confirm, Reset &amp; reload persistence, Load Demo Data, query, Cancel, <code>/api/health</code>.</li>
             <li><strong>Production bundle &amp; Docker:</strong> Built via Vite (<code>dist/</code>, 35 modules); Docker Compose container verified <code>healthy</code> keyless on <code>:3001</code> (<code>GET /</code>, <code>/api/health</code>, <code>/api/parse</code> HTTP 200).</li>
           </ul>
         </div>
@@ -756,7 +756,7 @@
       </div>
       <div class="meta-card">
         <strong>Automated Tests (Verified)</strong>
-        <span><code>npm test</code> → 24 / 24 passing (logic, state machine &amp; text parsing)</span>
+        <span><code>npm test</code> → 29 / 29 passing (automated logic, state machine &amp; text parsing)</span>
       </div>
     </div>
     <div class="footer-note">

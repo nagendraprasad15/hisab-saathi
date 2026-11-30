@@ -48,9 +48,11 @@ export function createTeluguRecognizer({
   recognition.continuous = false;
 
   let finalized = false;
+  let intentionallyAborted = false;
 
   recognition.onstart = () => {
     finalized = false;
+    intentionallyAborted = false;
     onStart?.();
   };
 
@@ -78,21 +80,26 @@ export function createTeluguRecognizer({
   };
 
   recognition.onerror = (event) => {
+    if (intentionallyAborted && event?.error === 'aborted') {
+      return;
+    }
     onError?.(mapSpeechError(event?.error), event?.error);
   };
 
   recognition.onend = () => {
-    onEnd?.(finalized);
+    onEnd?.(finalized, { intentionallyAborted });
   };
 
   return {
     start() {
+      intentionallyAborted = false;
       recognition.start();
     },
     stop() {
       recognition.stop();
     },
     abort() {
+      intentionallyAborted = true;
       recognition.abort();
     },
   };

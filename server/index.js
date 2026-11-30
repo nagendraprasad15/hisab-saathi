@@ -27,8 +27,18 @@ export function createApp() {
     if (typeof transcript !== 'string') {
       return res.status(400).json({ error: 'transcript string is required' });
     }
+    if (customers !== undefined && !Array.isArray(customers)) {
+      return res.status(400).json({ error: 'customers must be an array when provided' });
+    }
     const result = parseUtterance(transcript, { customers });
     return res.json(result);
+  });
+
+  app.use((err, _req, res, next) => {
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+      return res.status(400).json({ error: 'Invalid JSON payload' });
+    }
+    return next(err);
   });
 
   if (fs.existsSync(DIST_DIR)) {

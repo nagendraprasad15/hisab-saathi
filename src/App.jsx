@@ -5,6 +5,7 @@ import {
   whoOwesMost,
 } from './core/ledger.js';
 import {
+  loadDemoLedgerState,
   loadLedgerState,
   resetLedgerState,
   saveLedgerState,
@@ -155,7 +156,9 @@ export default function App() {
       if (outcome.committed) {
         stopAllVoiceActivity();
         setEditingIndex(null);
-        saveLedgerState(outcome.ledgerState);
+        if (typeof window === 'undefined') {
+          saveLedgerState(outcome.ledgerState);
+        }
         ledgerRef.current = outcome.ledgerState;
         confirmRef.current = outcome.confirmationState;
         setLedgerState(outcome.ledgerState);
@@ -283,8 +286,11 @@ export default function App() {
         setConfirmState(stopped);
         setStatusBanner({ tone: 'error', text: friendlyMessage });
       },
-      onEnd: (hadFinalResult) => {
+      onEnd: (hadFinalResult, meta = {}) => {
         confirmRecognizerRef.current = null;
+        if (meta.intentionallyAborted) {
+          return;
+        }
         if (
           !hadFinalResult &&
           confirmRef.current.status === CONFIRMATION_STATES.CONFIRMATION_LISTENING
@@ -399,6 +405,7 @@ export default function App() {
 
     const parsed = parseUtterance(trimmed, {
       customers: ledgerRef.current.customers,
+      hasPendingDrafts: confirmRef.current.pendingDrafts.length > 0,
     });
 
     if (parsed.intent === INTENT_TYPES.QUERY_TOP_DEBTOR) {
@@ -576,20 +583,37 @@ export default function App() {
     setStatusBanner({ tone: 'info', text: cancelled.notice });
   }
 
-  function handleResetSeed() {
+  function handleResetLedger() {
     stopAllVoiceActivity();
-    const fresh = resetLedgerState();
-    ledgerRef.current = fresh;
+    const cleared = resetLedgerState();
+    ledgerRef.current = cleared;
     const initialConfirm = createInitialConfirmationState();
     confirmRef.current = initialConfirm;
-    setLedgerState(fresh);
+    setLedgerState(cleared);
     setConfirmState(initialConfirm);
     setEditingIndex(null);
     setTranscriptInfo(null);
     setQueryAnswer(null);
     setStatusBanner({
       tone: 'info',
-      text: 'డెమో ఖాతా రీసెట్ చేయబడింది • Reset to 5 seeded customers.',
+      text: 'ఖాతా క్లియర్ చేయబడింది • All confirmed transactions cleared; balances are ₹0.',
+    });
+  }
+
+  function handleLoadDemoData() {
+    stopAllVoiceActivity();
+    const demoState = loadDemoLedgerState();
+    ledgerRef.current = demoState;
+    const initialConfirm = createInitialConfirmationState();
+    confirmRef.current = initialConfirm;
+    setLedgerState(demoState);
+    setConfirmState(initialConfirm);
+    setEditingIndex(null);
+    setTranscriptInfo(null);
+    setQueryAnswer(null);
+    setStatusBanner({
+      tone: 'info',
+      text: 'డెమో డేటా లోడ్ చేయబడింది • Loaded 5 customers and 10 sample transactions.',
     });
   }
 
@@ -610,8 +634,8 @@ export default function App() {
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={handleResetSeed}
-            aria-label="Reset demo ledger"
+            onClick={handleResetLedger}
+            aria-label="Reset ledger"
           >
             రీసెట్ • Reset
           </button>
@@ -628,7 +652,9 @@ export default function App() {
         </div>
       </header>
 
-      <section className="card" aria-label="Shop summary">
+      <div className="layout-grid">
+        <div className="layout-col layout-primary">
+          <section className="card" aria-label="Shop summary">
         <h2 className="section-title">దుకాణ సారాంశం • Shop Summary</h2>
         <div className="summary-grid">
           <div className="metric-box">
@@ -687,7 +713,7 @@ export default function App() {
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="టెక్స్ట్ ఫాల్‌బ్యాక్: ఉదా. Ravi account-lo 500..."
+            placeholder="టైప్: Ravi 500"
           />
           <button type="submit" className="btn btn-secondary">
             పంపు • Send
@@ -753,7 +779,7 @@ export default function App() {
               >
                 <div className="draft-row-top">
                   <div>
-                    <span className={`tx-type-badge tx-type-${draft.type || 'credit'}`}>
+                    <span className={`tx-type-badge ${draft.type ? `tx-type-${draft.type}` : 'tx-type-unclear'}`}>
                       {TYPE_LABELS[draft.type] ?? 'అస్పష్టం • Unclear'}
                     </span>
                     <strong>{draft.customerName ?? 'Shop Counter'}</strong>
@@ -915,8 +941,20 @@ export default function App() {
             </button>
           ))}
         </div>
+        <div className="demo-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={handleLoadDemoData}
+            aria-label="Load demo data"
+          >
+            డెమో లోడ్ చేయి • Load Demo Data
+          </button>
+        </div>
       </section>
+        </div>
 
+        <div className="layout-col layout-ledger">
       <section className="card" aria-label="Customer balances">
         <h2 className="section-title">కస్టమర్ ఖాతాలు • Customer Balances ({balances.length})</h2>
         <div className="customer-list">
@@ -944,21 +982,29 @@ export default function App() {
         <h2 className="section-title">
           నిర్ధారించిన లావాదేవీలు • Confirmed History ({ledgerState.transactions.length})
         </h2>
-        <div className="tx-list">
-          {recentTransactions.map((tx) => (
-            <div key={tx.id} className="tx-row">
-              <div>
-                <span className={`tx-type-badge tx-type-${tx.type}`}>
-                  {TYPE_LABELS[tx.type] ?? tx.type}
-                </span>
-                <strong>{tx.customerName ?? 'Shop Counter'}</strong>
-                <div className="tx-meta">{tx.note}</div>
+        {recentTransactions.length === 0 ? (
+          <p className="empty-state">
+            లావాదేవీలు లేవు • No confirmed transactions yet. Speak or type an entry, or load demo data.
+          </p>
+        ) : (
+          <div className="tx-list">
+            {recentTransactions.map((tx) => (
+              <div key={tx.id} className="tx-row">
+                <div>
+                  <span className={`tx-type-badge tx-type-${tx.type}`}>
+                    {TYPE_LABELS[tx.type] ?? tx.type}
+                  </span>
+                  <strong>{tx.customerName ?? 'Shop Counter'}</strong>
+                  <div className="tx-meta">{tx.note}</div>
+                </div>
+                <strong>{formatINR(tx.amount)}</strong>
               </div>
-              <strong>{formatINR(tx.amount)}</strong>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
+        </div>
+      </div>
     </main>
   );
 }

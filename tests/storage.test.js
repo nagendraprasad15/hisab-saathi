@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calculateCustomerBalances,
+  calculateShopSummary,
+  SEED_TRANSACTIONS,
+} from '../src/core/ledger.js';
+import {
   STORAGE_KEY,
   commitBatchToStorage,
   createMemoryStorage,
+  loadDemoLedgerState,
   loadLedgerState,
   resetLedgerState,
   saveLedgerState,
@@ -41,6 +47,53 @@ test('storage filters out unconfirmed entries and resets cleanly', () => {
 
   const reset = resetLedgerState(mem);
   assert.equal(reset.customers.length, 5);
+  assert.equal(reset.transactions.length, 0);
+});
+
+test('reset clears seeded transactions, sets all balances to zero, and persists across reload', () => {
+  const mem = createMemoryStorage();
+  const seeded = loadLedgerState(mem);
+  assert.ok(seeded.transactions.length >= 8);
+
+  const cleared = resetLedgerState(mem);
+  assert.equal(cleared.customers.length, 5);
+  assert.equal(cleared.transactions.length, 0);
+
+  const balancesAfterReset = calculateCustomerBalances(cleared.customers, cleared.transactions);
+  assert.equal(balancesAfterReset.length, 5);
+  for (const customer of balancesAfterReset) {
+    assert.equal(customer.balance, 0);
+    assert.equal(customer.transactionCount, 0);
+  }
+
+  const summaryAfterReset = calculateShopSummary(cleared.customers, cleared.transactions);
+  assert.equal(summaryAfterReset.totalCreditOutstanding, 0);
+  assert.equal(summaryAfterReset.totalSales, 0);
+  assert.equal(summaryAfterReset.totalExpenses, 0);
+
+  // Reloading from storage must NOT restore seeded sample transactions
+  const reloaded = loadLedgerState(mem);
+  assert.equal(reloaded.customers.length, 5);
+  assert.equal(reloaded.transactions.length, 0);
+
+  // New transaction after reset starts from an empty ledger
+  const committed = commitBatchToStorage(
+    {
+      drafts: [{ customerName: 'Ravi', type: 'credit', amount: 300, note: 'Rice' }],
+      requestId: 'post-reset-req-1',
+      now: '2026-11-30T10:00:00.000Z',
+    },
+    mem
+  );
+  assert.equal(committed.ledgerState.transactions.length, 1);
+
+  // Explicit demo reload restores sample transactions and balances
+  const demoRestored = loadDemoLedgerState(mem);
+  assert.equal(demoRestored.customers.length, 5);
+  assert.equal(demoRestored.transactions.length, SEED_TRANSACTIONS.length);
+
+  const reloadedDemo = loadLedgerState(mem);
+  assert.equal(reloadedDemo.transactions.length, SEED_TRANSACTIONS.length);
 });
 
 test('storage layer enforces requestId deduplication across direct repeated commits', () => {

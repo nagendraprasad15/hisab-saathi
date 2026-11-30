@@ -244,3 +244,78 @@ test('validates missing customer, missing amount, and ambiguous transaction type
   const after = loadLedgerState(mem);
   assert.deepEqual(after, before);
 });
+
+test('recognizes Telugu payment phrases vachindi, ochindi, vachayi, and Telugu script వచ్చింది', () => {
+  const mixed = parseUtterance('Ravi ki 500 udhaar, Sita nundi 200 vachindi.', { customers });
+  assert.equal(mixed.intent, INTENT_TYPES.TRANSACTION);
+  assert.equal(mixed.transactions.length, 2);
+  assert.deepEqual(
+    mixed.transactions.map((t) => ({ c: t.customerName, t: t.type, a: t.amount, v: t.validation.valid })),
+    [
+      { c: 'Ravi', t: 'credit', a: 500, v: true },
+      { c: 'Sita', t: 'payment', a: 200, v: true },
+    ]
+  );
+
+  const ochindi = parseUtterance('Ramesh nundi 300 ochindi', { customers });
+  assert.equal(ochindi.transactions[0].customerName, 'Ramesh');
+  assert.equal(ochindi.transactions[0].type, 'payment');
+  assert.equal(ochindi.transactions[0].amount, 300);
+  assert.equal(ochindi.transactions[0].validation.valid, true);
+
+  const vachayi = parseUtterance('Anil 250 vachayi', { customers });
+  assert.equal(vachayi.transactions[0].type, 'payment');
+  assert.equal(vachayi.transactions[0].validation.valid, true);
+
+  const teScript = parseUtterance('లక్ష్మి నుండి 400 వచ్చింది', { customers });
+  assert.equal(teScript.transactions[0].customerName, 'Lakshmi');
+  assert.equal(teScript.transactions[0].type, 'payment');
+  assert.equal(teScript.transactions[0].amount, 400);
+  assert.equal(teScript.transactions[0].validation.valid, true);
+});
+
+test('rejects negative amounts instead of converting them to positive values', () => {
+  const negCredit = parseUtterance('Ravi account-lo -500 add cheyyi.', { customers });
+  assert.equal(negCredit.intent, INTENT_TYPES.TRANSACTION);
+  assert.equal(negCredit.transactions[0].validation.valid, false);
+  assert.notEqual(negCredit.transactions[0].amount, 500);
+  assert.ok(negCredit.ambiguities.some((a) => /negative|positive/i.test(a)));
+
+  const negPayment = parseUtterance('Sita -200 tirigi ichchindi', { customers });
+  assert.equal(negPayment.transactions[0].validation.valid, false);
+
+  const negCorrection = parseUtterance('300 kadu, -500', { customers });
+  assert.equal(negCorrection.intent, INTENT_TYPES.CORRECTION);
+  assert.equal(negCorrection.correction.ambiguous, true);
+});
+
+test('handles inline self-correction as a fresh transaction when no pending drafts exist', () => {
+  const freshAmount = parseUtterance('Ravi account-lo 300 kadu 500 add cheyyi', {
+    customers,
+    hasPendingDrafts: false,
+  });
+  assert.equal(freshAmount.intent, INTENT_TYPES.TRANSACTION);
+  assert.equal(freshAmount.transactions.length, 1);
+  assert.equal(freshAmount.transactions[0].customerName, 'Ravi');
+  assert.equal(freshAmount.transactions[0].type, 'credit');
+  assert.equal(freshAmount.transactions[0].amount, 500);
+  assert.equal(freshAmount.transactions[0].validation.valid, true);
+
+  const freshCustomer = parseUtterance('Ravi kadu Anil account-lo 500 add cheyyi', {
+    customers,
+    hasPendingDrafts: false,
+  });
+  assert.equal(freshCustomer.intent, INTENT_TYPES.TRANSACTION);
+  assert.equal(freshCustomer.transactions[0].customerName, 'Anil');
+  assert.equal(freshCustomer.transactions[0].amount, 500);
+  assert.equal(freshCustomer.transactions[0].validation.valid, true);
+
+  // When pending drafts exist, the same phrasing remains a draft correction
+  const pendingCorrection = parseUtterance('Ravi account-lo 300 kadu 500 add cheyyi', {
+    customers,
+    hasPendingDrafts: true,
+  });
+  assert.equal(pendingCorrection.intent, INTENT_TYPES.CORRECTION);
+  assert.equal(pendingCorrection.correction.oldAmount, 300);
+  assert.equal(pendingCorrection.correction.newAmount, 500);
+});

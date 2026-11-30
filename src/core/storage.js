@@ -134,6 +134,36 @@ export function commitBatchToStorage(
 export function resetLedgerState(storageBackend) {
   const storage = resolveStorage(storageBackend);
   const seed = createSeedState();
+  let customers = seed.customers;
+
+  if (storage) {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.customers) && parsed.customers.length > 0) {
+          customers = parsed.customers;
+        }
+      } catch {
+        customers = seed.customers;
+      }
+    }
+  }
+
+  const clearedState = {
+    customers,
+    transactions: [],
+  };
+
+  if (storage) {
+    saveLedgerState(clearedState, storage);
+  }
+  return clearedState;
+}
+
+export function loadDemoLedgerState(storageBackend) {
+  const storage = resolveStorage(storageBackend);
+  const seed = createSeedState();
   if (storage) {
     saveLedgerState(seed, storage);
   }

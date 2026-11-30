@@ -72,7 +72,7 @@ npm run dev
 ```bash
 npm test
 ```
-Runs `node --test tests/*.test.js` (24 tests covering code-mixed parsing, corrections, state machine guards, `requestId` deduplication, storage reload persistence, Express routes, and the 7-step acceptance flow).
+Runs `node --test tests/*.test.js` (29 automated tests covering code-mixed parsing, corrections, state machine guards, `requestId` deduplication, storage reset & reload persistence, Express routes, and the 7-step acceptance flow).
 
 ---
 
@@ -129,7 +129,7 @@ docker compose up --build -d
 
 ### Known Limitations
 - **Numerals expected:** The deterministic regex parser expects digits (`500`, `2,500`, `₹750`); spoken Telugu number words (if a browser outputs words instead of numerals) are not yet normalized.
-- **Live mobile Chrome mic testing pending:** Automated tests and headless Chromium (`390×844`) verified the end-to-end UI, layout, persistence, and APIs against the local production server (while Docker verification covered container build, healthcheck, static frontend HTTP delivery, and `/api/health` + `/api/parse` APIs); live microphone `te-IN` transcription and physical Android Chrome audio testing still require a physical device with a microphone.
+- **Live mobile Chrome mic testing pending:** Automated tests and headless Chromium (`360×800`, `390×844`, `768×1024`, `1366×768`, and `1920×1080`) verified the end-to-end UI, responsive layout, reset & reload persistence, and APIs against the local production server (while Docker verification covered container build, healthcheck, static frontend HTTP delivery, and `/api/health` + `/api/parse` APIs); live microphone `te-IN` transcription and physical Android Chrome audio testing still require a physical device with a microphone.
 - **Prototype persistence:** Data is stored in browser `localStorage` per device rather than a multi-device database.
 
 ### Future Improvements
